@@ -118,8 +118,10 @@
   function put(store, k, v) { try { if (v === null) window[store].removeItem(k); else window[store].setItem(k, v); } catch (e) {} }
 
   // ---- sign in: the real Power BI sign in against the Finance Initiatives Power BI report, so only people that report is
-  // shared with can open this site. Once the viewer is signed in and the report has drawn, its "PBI Sign In Signal" measure
-  // sends a {gce:"page"} message, which only happens for a signed in viewer with access to the report. That is remembered in this browser until the viewer signs out, so refreshes,
+  // shared with can open this site. Nothing has to be added to the report. The page cannot read inside the Power BI frame,
+  // but it can count the frames inside it: Power BI's sign in screen holds none, while a report that has drawn for a
+  // signed in viewer holds its visuals' frames (an HTML Content or other custom visual). Seeing those frames is the proof.
+  // A {gce:"page"} message from a report's master visual (GCE DAILY) is accepted as proof too. That is remembered in this browser until the viewer signs out, so refreshes,
   // quiet updates, site updates and a phone reloading a sleeping tab never ask again. The figures on screen come from GitHub.
   var SIGN = "fi-pbi-signin2";
   var AUTH = "https://app.powerbi.com/reportEmbed?reportId=3aa476f3-ac69-4267-b9d2-5ba795632305&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
@@ -308,13 +310,25 @@
     pbi.src = AUTH + "&pageName=" + AUTH_PAGES[VIEW];
     gate.insertBefore(pbi, gate.firstChild);
   }
-  window.addEventListener("message", function (e) {
-    var d = e.data;
-    if (started || !pbi || !d || d.gce !== "page" || !inside(pbi.contentWindow, e.source, 0)) return;
+  function signedIn() {
+    if (started || !pbi || gate.classList.contains("done")) return;
     put("localStorage", SIGN, JSON.stringify({ at: Date.now() }));
     clearTimeout(revealT); gate.classList.remove("wait"); gate.classList.add("done");
     setTimeout(start, 300);
+  }
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (started || !pbi || !d || d.gce !== "page" || !inside(pbi.contentWindow, e.source, 0)) return;
+    signedIn();
   });
+  // the report has drawn when its visual frames appear; two readings in a row so a passing frame does not count
+  var seen = 0;
+  setInterval(function () {
+    if (started || !pbi || !gate.classList.contains("show") || gate.classList.contains("out")) { seen = 0; return; }
+    var n = 0; try { n = pbi.contentWindow.frames.length; } catch (e) {}
+    seen = n > 0 ? seen + 1 : 0;
+    if (seen >= 2) signedIn();
+  }, 500);
   document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
   document.getElementById("helpX").onclick = function () { document.getElementById("help").classList.remove("show"); };
   document.getElementById("out").onclick = function () {
