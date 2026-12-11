@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance Initiatives</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #F5F6FA; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  #pg { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; overflow: hidden; background: #F5F6FA; }
+  #pg .gm { height: 100% !important; }
+  #err { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 15px Helvetica, Arial, sans-serif; color: #5A5D80; display: none; padding: 0 20px; }
+</style>
+</head>
+<body>
+<div id="pg"></div>
+<div id="err">The report data could not be loaded. Check your connection and use the refresh button.</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), VIEW = q.get("view") === "mobile" ? "mobile" : "desktop";
+  var PAGE = "fi";   // this site shows only the Finance page of the Daily Situation report
+  // The report engine and its data are read live from the Daily Situation site (same address, oando-smo.github.io),
+  // so this page always shows the same figures and picks up every engine fix without a second copy to maintain
+  var SRC = "/gce-brief/";
+  var SIZE = VIEW === "mobile" ? [720, 1340] : [1920, 1080];
+  var pg = document.getElementById("pg");
+  pg.style.width = SIZE[0] + "px"; pg.style.height = SIZE[1] + "px";
+  function fit() {
+    var k = Math.min(innerWidth / SIZE[0], innerHeight / SIZE[1]);
+    pg.style.transform = "translate(-50%,-50%) scale(" + k + ")";
+    window.__gmK = k;   // the page scale, so the report measures its charts in page pixels, not screen pixels
+  }
+  fit(); addEventListener("resize", fit);
+
+  function txt(u) { return fetch(u + (u.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(u + " " + r.status); return r.text(); }); }
+  var E = SRC + "engine/src/";
+  // file names as the extractor wrote them
+  var CSSF = VIEW === "mobile"
+    ? ["gm-master-css.css", "gm-master-css-plus.css", "gm-mobile-css.css", "gm-mobile-pages-css.css", "gm-mobile-finless-css.css", "gm-mobile-spark-css.css", "gm-mobile-header-css.css"]
+    : ["gm-master-css.css", "gm-master-css-plus.css"];
+  var JSF = VIEW === "mobile" ? ["gm-script-nv.js", "gm-script-ts.js", "gm-script-lv.js", "gm-script-mf.js", "gm-script-lb.js"] : ["gm-script-nv.js", "gm-script-sd.js"];
+  var engine = null, scripts = null, css = null, D = null, last = "";
+  function lagosNow() { return new Date(Date.now() + 36e5); }
+  function note(market, today) {
+    // while the market is open the price card says "Live" and shows the time of the latest trade data
+    var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(market.asof || ""), n = lagosNow(), mins = n.getUTCHours() * 60 + n.getUTCMinutes();
+    var open = n.getUTCDay() >= 1 && n.getUTCDay() <= 5 && mins >= 9 * 60 + 55 && mins <= 17 * 60;
+    window.glNote = (open && m && m[1] === today) ? "Live " + m[2] + ":" + m[3] + " WAT, OANDO" : "";
+  }
+  // What the viewer has chosen on screen (tier, period, date, toggles, open panels, scroll) is saved for this browser tab,
+  // so if the report is ever loaded again (a site update, a refresh, a sleeping phone) it comes back exactly as it was
+  var KEY = "fi-state", saved = "";   // one record for both views, so the date and choices carry over on a Desktop / Mobile switch
+  function hidden() { try { return !!(window.frameElement && window.frameElement.classList.contains("hide")); } catch (e) { return false; } }
+  function snapshot() { return JSON.stringify({ view: VIEW, s: window.__gmS, fl: window.__glFL, pvd: window.__glSpPvD, pv: window.__glSpPv, spc: window.__glSpcD, sc: scrolls() }); }
+  function save() { if (!window.__gmS || hidden()) return; try { var v = snapshot(); if (v !== saved) { saved = v; sessionStorage.setItem(KEY, v); } } catch (e) {} }
+  // a new day must not wipe the toggles: only a viewer who was on "today" moves on to the new date
+  function roll(S, today) { if (S && S.t !== today) { if (S.d === S.t) { S.d = today; S.cm = today.slice(0, 8) + "01"; } S.t = today; } }
+  function restore(today) {
+    var k = null; try { k = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!k || !k.s || k.s.v !== 3) return [];
+    var S = k.s; roll(S, today);
+    var same = !PAGE || PAGE === S.pg;
+    if (!same) { S.pg = PAGE; S.deal = null; S.ovl = null; S.spc = false; S.cal = 0; S.wkp = 0; }
+    window.__gmS = S; window.__glFL = k.fl; window.__glSpPvD = k.pvd; window.__glSpPv = k.pv; window.__glSpcD = same ? k.spc : 0;
+    return same && k.view === VIEW ? k.sc || [] : [];
+  }
+  // the site calls these around a view switch: the view being left writes its choices, the view being shown takes them up
+  function picks(S, fl, pvd, pv) { return JSON.stringify([S.d, S.cm, S.per, S.pd, S.og, S.fxv, S.brv, S.tier, S.dw, S.ow, fl, pvd, pv]); }
+  window.__gceSave = function () { saved = ""; save(); };
+  window.__gceSync = function () {
+    var k = null; try { k = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+    var mine = window.__gmS;
+    if (!engine || !D || !mine || !k || !k.s || k.s.v !== 3 || k.view === VIEW) return;
+    var S = k.s; roll(S, lagosNow().toISOString().slice(0, 10));
+    if (picks(S, k.fl, k.pvd, k.pv) === picks(mine, window.__glFL, window.__glSpPvD, window.__glSpPv)) return;
+    S.pg = mine.pg; S.cal = 0; S.wkp = 0;
+    window.__gmS = S; window.__glFL = k.fl; window.__glSpPvD = k.pvd; window.__glSpPv = k.pv;
+    draw(D, false);
+  };
+  function draw(d, first) {
+    D = d;
+    var market = JSON.parse(d.market), meta = {}; try { meta = JSON.parse(d.meta); } catch (e) {}
+    var now = lagosNow(), today = now.toISOString().slice(0, 10);
+    var when = meta.ts ? new Date(new Date(meta.ts).getTime() + 36e5) : new Date(market.asof || Date.now());
+    if (isNaN(when)) when = now;
+    var asof = new Date(market.asof || ""); if (!isNaN(asof) && asof > when) when = new Date(asof.getTime() + 36e5);
+    var mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][when.getUTCMonth()];
+    var h = when.getUTCHours(), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+    var ref = "Last refreshed: " + when.getUTCDate() + " " + mo + " " + when.getUTCFullYear() + ", " + h + ":" + ("0" + when.getUTCMinutes()).slice(-2) + " " + ap + " WAT";
+    note(market, today);
+    if (first) {
+      var st = document.createElement("style");
+      st.textContent = css.join("") + ".gm .nv,.gm .rsv,.gm .rf{display:none !important}" + (PAGE ? ".gm .hm{display:none !important}" : "");
+      document.head.appendChild(st);
+      window.glNavPg = PAGE;
+    }
+    // a redraw keeps the page that is open and where each panel was scrolled to
+    var keep = first ? restore(today) : scrolls();
+    if (!first) roll(window.__gmS, today);
+    if (!first && window.__gmS && window.__gmS.pg) window.glNavPg = window.__gmS.pg;
+    var old = pg.firstChild, box = document.createElement("div");
+    box.className = "gm" + (VIEW === "mobile" ? " gmm" : "");
+    pg.appendChild(box);
+    engine(today, ref, { p: d.p, m: market.m, n: d.n, f: d.f, o: d.o });
+    if (old && old !== box) pg.removeChild(old);
+    if (!first) {
+      // quiet update: finish every layout step now, before the screen repaints, so only changed numbers move
+      ["__glSdRun", "__glLvRun", "__gmTsRun", "__gmMfRun", "__gmLbRun"].forEach(function (f) { try { if (window[f]) window[f](); } catch (e) {} });
+      putScrolls(keep);
+      requestAnimationFrame(function () { putScrolls(keep); });
+    }
+    if (first) {
+      scripts.forEach(function (code) { (0, eval)(code); });
+      if (keep.length) requestAnimationFrame(function () { putScrolls(keep); });
+      setInterval(save, 500);
+      addEventListener("click", function () { setTimeout(save, 0); }, true);
+      addEventListener("pagehide", save);
+    }
+  }
+  function pathOf(el) { var a = []; while (el && el !== pg) { var i = 0, s = el; while ((s = s.previousElementSibling)) i++; a.unshift(i); el = el.parentElement; } return a; }
+  function scrolls() { var r = [], all = pg.querySelectorAll("*"); for (var i = 0; i < all.length; i++) if (all[i].scrollTop > 0 || all[i].scrollLeft > 0) r.push([pathOf(all[i]), all[i].scrollTop, all[i].scrollLeft]); return r; }
+  function putScrolls(k) { k.forEach(function (x) { var el = pg; for (var i = 0; i < x[0].length && el; i++) el = el.children[x[0][i]]; if (el) { el.scrollTop = x[1]; el.scrollLeft = x[2]; } }); }
+  // what the data says, not just how long it is: 45 becoming 46 must count as a change
+  // only the Finance figures count here, so share price ticks on the other site do not redraw this page
+  function sig(d) { return d.f + "@" + lagosNow().toISOString().slice(0, 10); }
+  function fetchAll(first) {
+    // news and ops feed other pages only, so they are not downloaded here
+    var meta = txt(SRC + "data/site/meta.json").catch(function () { return "{}"; });
+    return Promise.all([txt(SRC + "data/site/prod.txt"), txt(SRC + "data/market.json"), "", txt(SRC + "data/site/fin.txt"), "", meta]).then(function (r) {
+      return { p: r[0], market: r[1], n: r[2], f: r[3], o: r[4], meta: r[5] };
+    });
+  }
+  Promise.all([
+    txt(E + "gm-master-script.js"),
+    Promise.all(CSSF.map(function (f) { return txt(E + f); })),
+    Promise.all(JSF.map(function (f) { return txt(E + f); })),
+    fetchAll()
+  ]).then(function (r) {
+    engine = (0, eval)("(" + r[0] + ")"); css = r[1]; scripts = r[2]; D = r[3];
+    last = sig(D);
+    draw(D, true);
+  }).catch(function (e) { console.error(e); document.getElementById("err").style.display = "block"; });
+
+  // this site shows the Finance page only: links to other pages of the Daily Situation report do nothing here
+  addEventListener("click", function (e) { var t = e.target.closest && e.target.closest('[data-a="pg"]'); if (t && t.getAttribute("data-v") !== "fi") { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  // a touch or click anywhere on the report tells the site, which then removes the live chart's time marker
+  addEventListener("pointerdown", function () { try { window.top.postMessage({ gce: "tap" }, location.origin); } catch (e) {} }, true);
+
+  // never redraw under a finger: wait until the viewer has stopped touching or scrolling
+  var busyAt = 0, held = false, waiting = null;
+  ["touchstart", "touchmove", "wheel", "scroll", "pointerdown", "keydown"].forEach(function (n) { addEventListener(n, function () { busyAt = Date.now(); }, { capture: true, passive: true }); });
+  addEventListener("touchstart", function () { held = true; }, { capture: true, passive: true });
+  ["touchend", "touchcancel"].forEach(function (n) { addEventListener(n, function () { held = false; busyAt = Date.now(); }, { capture: true, passive: true }); });
+  function apply() {
+    if (!waiting) return;
+    if (held || Date.now() - busyAt < 2500) { setTimeout(apply, 700); return; }
+    var d = waiting; waiting = null;
+    var k = sig(d); if (k === last) return;
+    last = k; window.__gmC = null; try { draw(d, false); } catch (e) { console.error(e); }
+  }
+
+  // Live: look for new data every minute and redraw in place only when something changed (keeps the page, overlays and scroll)
+  function tick() {
+    if (!engine || document.hidden) return;
+    fetchAll().then(function (d) {
+      if (sig(d) !== last) { var idle = !waiting; waiting = d; if (idle) apply(); }
+    }).catch(function () {});
+  }
+  setInterval(tick, 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+})();
+</script>
+</body>
+</html>
