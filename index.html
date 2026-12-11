@@ -305,7 +305,7 @@
   // quiet: no saved sign in on this device (a new device, or the browser cleared it). Power BI is loaded out of sight first;
   // if Microsoft still knows the viewer, the report confirms it and they go straight in without seeing a sign in screen.
   // Only if nothing comes back within QUIET_MS is the Power BI sign in screen shown.
-  var QUIET_MS = 4000, OUT_MS = 8000, revealT = 0;
+  var QUIET_MS = 4000, OUT_MS = 5000, revealT = 0;
   function askSignIn(quiet) {
     clearTimeout(revealT);
     gate.classList.remove("done", "ask"); gate.classList.add("show");
