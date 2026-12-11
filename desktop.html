@@ -126,6 +126,7 @@
   var SIGN = "fi-pbi-signin2";
   var AUTH = "https://app.powerbi.com/reportEmbed?reportId=3aa476f3-ac69-4267-b9d2-5ba795632305&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
   var AUTH_PAGES = { desktop: "d701a31803851003de5d", mobile: "90c6e7ac78f2b810f95a" };
+  var OUT = SIGN + "-out";   // set by Sign out: the device stays signed out, even after a refresh, until Sign in is tapped
   function user() { var u = null; try { u = JSON.parse(get("localStorage", SIGN) || "null"); } catch (e) {} return u && u.at ? u : null; }
 
   // ---- view: phones get the mobile view, tablets, foldables and computers get desktop
@@ -311,7 +312,7 @@
     gate.insertBefore(pbi, gate.firstChild);
   }
   function signedIn() {
-    if (started || !pbi || gate.classList.contains("done")) return;
+    if (started || !pbi || gate.classList.contains("done") || get("localStorage", OUT)) return;
     put("localStorage", SIGN, JSON.stringify({ at: Date.now() }));
     clearTimeout(revealT); gate.classList.remove("wait"); gate.classList.add("done");
     setTimeout(start, 300);
@@ -331,21 +332,26 @@
   }, 500);
   document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
   document.getElementById("helpX").onclick = function () { document.getElementById("help").classList.remove("show"); };
-  document.getElementById("out").onclick = function () {
-    put("localStorage", SIGN, null);
-    menu.classList.remove("show");
-    for (var v in frames) { frames[v].el.remove(); if (frames[v].next) frames[v].next.remove(); }
-    frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
+  function showSignedOut() {
     clearTimeout(revealT);
     if (pbi) { pbi.remove(); pbi = null; }
     gate.classList.remove("wait", "done"); gate.classList.add("show", "out");
+  }
+  document.getElementById("out").onclick = function () {
+    put("localStorage", SIGN, null);
+    put("localStorage", OUT, "1");
+    menu.classList.remove("show");
+    for (var v in frames) { frames[v].el.remove(); if (frames[v].next) frames[v].next.remove(); }
+    frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
+    showSignedOut();
   };
-  document.getElementById("again").onclick = function () { askSignIn(false); };
+  document.getElementById("again").onclick = function () { put("localStorage", OUT, null); askSignIn(false); };
 
   layout();
   detectView().then(function (v) {
     VIEW = v; markBar();
     if (user()) { put("localStorage", SIGN, JSON.stringify({ at: Date.now() })); start(); }
+    else if (get("localStorage", OUT)) showSignedOut();
     else askSignIn(true);
   });
 </script>
