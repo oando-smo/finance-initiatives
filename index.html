@@ -53,12 +53,7 @@
   #gate .ok { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #fff; color: #5A5D80; font-size: 14px; flex-direction: column; }
   #gate.done .ok, #gate.wait .ok { display: flex; z-index: 1; }
   #gate.wait iframe { visibility: hidden; }
-  #gate.wait #trouble, #gate.done #trouble, #gate.out #trouble { display: none; }
-  #gate .so { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #fff; z-index: 1;
-              font-family: "Segoe UI", Helvetica, Arial, sans-serif; text-align: center; padding: 16px; }
-  #gate.out .so { display: flex; }
-  #gate .so p { margin: 0 0 26px; font-size: 19px; font-weight: 300; color: #605E5C; }
-  #gate .so button { border: 0; border-radius: 3px; background: #117865; color: #fff; font: 600 17px "Segoe UI", Helvetica, Arial, sans-serif; padding: 9px 21px; cursor: pointer; }
+  #gate.wait #trouble, #gate.done #trouble { display: none; }
   #gate .ok i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #D9DAF5; border-top-color: #2E3092; border-radius: 50%; animation: spin .9s linear infinite; }
   #trouble { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; border: 0; background: none; color: #605E5C;
              font: 13px "Segoe UI", Helvetica, Arial, sans-serif; text-decoration: underline; cursor: pointer; }
@@ -89,7 +84,6 @@
 
 <div id="gate">
   <div class="ok"><i></i><span id="okT">Signed in. Opening the report</span></div>
-  <div class="so"><p>You have signed out of Finance Initiatives on this device.</p><button id="again" type="button">Sign in</button></div>
   <button id="trouble" type="button">Having trouble signing in?</button>
   <div id="help"><div class="card">
     <h2>Signing in</h2>
@@ -301,7 +295,7 @@
   var QUIET_MS = 4000, revealT = 0;
   function askSignIn(quiet) {
     clearTimeout(revealT);
-    gate.classList.remove("done", "out"); gate.classList.add("show");
+    gate.classList.remove("done"); gate.classList.add("show");
     gate.classList.toggle("wait", !!quiet);
     document.getElementById("okT").textContent = quiet ? "Signing you in" : "Signed in. Opening the report";
     if (quiet) revealT = setTimeout(function () { gate.classList.remove("wait"); document.getElementById("okT").textContent = "Signed in. Opening the report"; }, QUIET_MS);
@@ -311,8 +305,15 @@
     pbi.src = AUTH + "&pageName=" + AUTH_PAGES[VIEW];
     gate.insertBefore(pbi, gate.firstChild);
   }
+  // After Sign out, Power BI can still draw the report by itself in this browser, so the site only counts the sign in
+  // once the viewer has clicked inside the Power BI page (focus moves into its frame, or its sign in window opens).
+  var touched = false;
+  window.addEventListener("blur", function () { setTimeout(function () { if (pbi && document.activeElement === pbi) touched = true; }, 0); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && pbi && gate.classList.contains("show")) touched = true; });
   function signedIn() {
-    if (started || !pbi || gate.classList.contains("done") || get("localStorage", OUT)) return;
+    if (started || !pbi || gate.classList.contains("done")) return;
+    if (get("localStorage", OUT) && !touched) return;
+    put("localStorage", OUT, null);
     put("localStorage", SIGN, JSON.stringify({ at: Date.now() }));
     clearTimeout(revealT); gate.classList.remove("wait"); gate.classList.add("done");
     setTimeout(start, 300);
@@ -325,18 +326,15 @@
   // the report has drawn when its visual frames appear; two readings in a row so a passing frame does not count
   var seen = 0;
   setInterval(function () {
-    if (started || !pbi || !gate.classList.contains("show") || gate.classList.contains("out")) { seen = 0; return; }
+    if (started || !pbi || !gate.classList.contains("show")) { seen = 0; return; }
     var n = 0; try { n = pbi.contentWindow.frames.length; } catch (e) {}
     seen = n > 0 ? seen + 1 : 0;
     if (seen >= 2) signedIn();
   }, 500);
   document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
   document.getElementById("helpX").onclick = function () { document.getElementById("help").classList.remove("show"); };
-  function showSignedOut() {
-    clearTimeout(revealT);
-    if (pbi) { pbi.remove(); pbi = null; }
-    gate.classList.remove("wait", "done"); gate.classList.add("show", "out");
-  }
+  // signed out: straight to Power BI's own sign in page, one click to get back in
+  function showSignedOut() { touched = false; askSignIn(false); }
   document.getElementById("out").onclick = function () {
     put("localStorage", SIGN, null);
     put("localStorage", OUT, "1");
@@ -345,7 +343,6 @@
     frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
     showSignedOut();
   };
-  document.getElementById("again").onclick = function () { put("localStorage", OUT, null); askSignIn(false); };
 
   layout();
   detectView().then(function (v) {
