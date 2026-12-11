@@ -53,7 +53,19 @@
   #gate .ok { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #fff; color: #5A5D80; font-size: 14px; flex-direction: column; }
   #gate.done .ok, #gate.wait .ok { display: flex; z-index: 1; }
   #gate.wait iframe { visibility: hidden; }
-  #gate.wait #trouble, #gate.done #trouble { display: none; }
+  #gate.wait #trouble, #gate.done #trouble, #gate.ask #trouble { display: none; }
+  /* signed out and Power BI drew the report by itself: one Sign in button in Power BI's layout, Power BI kept out of sight */
+  #gate.ask iframe { visibility: hidden; }
+  #gate .si { position: absolute; inset: 0; z-index: 1; display: none; align-items: center; justify-content: center; flex-direction: column; background: #fff;
+              text-align: center; padding: 16px; font-family: "Segoe UI", Helvetica, Arial, sans-serif; }
+  #gate.ask .si { display: flex; }
+  #gate .si .logo { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 26px; }
+  #gate .si .logo img { width: 48px; height: 48px; border-radius: 11px; display: block; }
+  #gate .si .logo span { font-size: 32px; font-weight: 300; color: #3B3B3B; white-space: nowrap; }
+  #gate .si p { margin: 0 0 32px; font-size: 18px; font-weight: 300; color: #605E5C; }
+  #gate .si button { border: 0; border-radius: 3px; background: #117865; color: #fff; font: 600 17px "Segoe UI", Helvetica, Arial, sans-serif; padding: 9px 21px; cursor: pointer; }
+  #gate .si button:hover { background: #0E6656; }
+  @media (max-width: 420px) { #gate .si .logo span { font-size: 26px; } #gate .si .logo img { width: 40px; height: 40px; } #gate .si p { font-size: 16px; } }
   #gate .ok i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #D9DAF5; border-top-color: #2E3092; border-radius: 50%; animation: spin .9s linear infinite; }
   #trouble { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; border: 0; background: none; color: #605E5C;
              font: 13px "Segoe UI", Helvetica, Arial, sans-serif; text-decoration: underline; cursor: pointer; }
@@ -84,6 +96,7 @@
 
 <div id="gate">
   <div class="ok"><i></i><span id="okT">Signed in. Opening the report</span></div>
+  <div class="si"><div class="logo"><img src="/gce-brief/favicon.svg" alt=""><span id="siName"></span></div><p>Sign in to view this report</p><button id="siBtn" type="button">Sign in</button></div>
   <button id="trouble" type="button">Having trouble signing in?</button>
   <div id="help"><div class="card">
     <h2>Signing in</h2>
@@ -282,7 +295,7 @@
 
   // ---- sign in screen ----
   var gate = document.getElementById("gate"), pbi = null;
-  function start() { if (started) return; started = true; gate.classList.remove("show", "done"); if (pbi) { pbi.remove(); pbi = null; } open(); }
+  function start() { if (started) return; started = true; gate.classList.remove("show", "done", "ask", "wait"); if (pbi) { pbi.remove(); pbi = null; } open(); }
   function inside(root, win, depth) {
     if (!root || depth > 6) return false;
     if (root === win) return true;
@@ -292,10 +305,10 @@
   // quiet: no saved sign in on this device (a new device, or the browser cleared it). Power BI is loaded out of sight first;
   // if Microsoft still knows the viewer, the report confirms it and they go straight in without seeing a sign in screen.
   // Only if nothing comes back within QUIET_MS is the Power BI sign in screen shown.
-  var QUIET_MS = 4000, revealT = 0;
+  var QUIET_MS = 4000, OUT_MS = 8000, revealT = 0;
   function askSignIn(quiet) {
     clearTimeout(revealT);
-    gate.classList.remove("done"); gate.classList.add("show");
+    gate.classList.remove("done", "ask"); gate.classList.add("show");
     gate.classList.toggle("wait", !!quiet);
     document.getElementById("okT").textContent = quiet ? "Signing you in" : "Signed in. Opening the report";
     if (quiet) revealT = setTimeout(function () { gate.classList.remove("wait"); document.getElementById("okT").textContent = "Signed in. Opening the report"; }, QUIET_MS);
@@ -309,7 +322,7 @@
   // once the viewer has clicked inside the Power BI page (focus moves into its frame, or its sign in window opens).
   var touched = false;
   window.addEventListener("blur", function () { setTimeout(function () { if (pbi && document.activeElement === pbi) touched = true; }, 0); });
-  document.addEventListener("visibilitychange", function () { if (document.hidden && pbi && gate.classList.contains("show")) touched = true; });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && pbi && gate.classList.contains("show") && !gate.classList.contains("wait") && !gate.classList.contains("ask")) touched = true; });
   function signedIn() {
     if (started || !pbi || gate.classList.contains("done")) return;
     if (get("localStorage", OUT) && !touched) return;
@@ -329,12 +342,26 @@
     if (started || !pbi || !gate.classList.contains("show")) { seen = 0; return; }
     var n = 0; try { n = pbi.contentWindow.frames.length; } catch (e) {}
     seen = n > 0 ? seen + 1 : 0;
-    if (seen >= 2) signedIn();
+    if (seen < 2) return;
+    // signed out and Power BI drew the report without being asked: keep it hidden and offer the one Sign in button
+    if (signedOut() && !touched) { if (!gate.classList.contains("ask")) askButton(); return; }
+    signedIn();
   }, 500);
   document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
   document.getElementById("helpX").onclick = function () { document.getElementById("help").classList.remove("show"); };
   // signed out: straight to Power BI's own sign in page, one click to get back in
-  function showSignedOut() { touched = false; askSignIn(false); }
+  function signedOut() { return !!get("localStorage", OUT); }
+  function showSignedOut() {
+    touched = false;
+    askSignIn(true);
+    document.getElementById("okT").textContent = "Loading";
+    // a phone can take several seconds to draw a report it remembers; wait longer so it never flashes on screen
+    clearTimeout(revealT);
+    revealT = setTimeout(function () { if (!gate.classList.contains("ask")) { gate.classList.remove("wait"); document.getElementById("okT").textContent = "Signed in. Opening the report"; } }, OUT_MS);
+  }
+  function askButton() { clearTimeout(revealT); gate.classList.remove("wait"); gate.classList.add("ask"); }
+  document.getElementById("siName").textContent = document.querySelector(".brand b").textContent;
+  document.getElementById("siBtn").onclick = function () { touched = true; signedIn(); };
   document.getElementById("out").onclick = function () {
     put("localStorage", SIGN, null);
     put("localStorage", OUT, "1");
