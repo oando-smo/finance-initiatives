@@ -148,9 +148,18 @@
     // 466 points wide and its inner screen 626, while every other iPhone is 440 or narrower
     if (/iPhone/i.test(ua) && shortSide >= 450) return false;
     if (/Android.+Mobile|iPhone|iPod|Windows Phone|Mobile Safari/i.test(ua)) return true;
-    var touch = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
-    return shortSide <= 600 && touch;
+    // A phone that sends a computer's user agent has "Desktop site" (Chrome, Edge, Samsung Internet) or
+    // "Request Desktop Website" (Safari) switched on, so it gets the desktop view
+    return false;
   }
+  // Which mode the browser is in right now: "m" when it asks for mobile pages, "d" when "Desktop site" is on.
+  // Chrome reloads the page when that switch is flipped, so a change here means the viewer flipped it.
+  function uaMode() {
+    var uad = navigator.userAgentData;
+    if (uad && typeof uad.mobile === "boolean") return uad.mobile ? "m" : "d";
+    return /Android|iPhone|iPod|Mobile|Windows Phone/i.test(navigator.userAgent || "") ? "m" : "d";
+  }
+  var UAMODE = uaMode(), UAFLIP = false;
   // A refresh of this tab keeps the view that was open; a new tab or window picks by device again
   var KEEPVIEW = "";
   (function () {
@@ -158,6 +167,11 @@
     try { k = JSON.parse(get("sessionStorage", "fi-keep") || "null"); } catch (e) {}
     var app = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
     if (!k && app) { try { k = JSON.parse(get("localStorage", "fi-keep") || "null"); } catch (e) {} }
+    // the Desktop site switch was flipped since the view was kept: drop the kept view and any ?view= in the address
+    if (k && k.ua && k.ua !== UAMODE) {
+      UAFLIP = true; k = null;
+      try { var u = new URL(location.href); if (u.searchParams.has("view")) { u.searchParams.delete("view"); history.replaceState(null, "", u.toString()); } } catch (e) {}
+    }
     if (k && (k.view === "desktop" || k.view === "mobile")) KEEPVIEW = k.view;
   })();
   function detectView() {
@@ -165,7 +179,7 @@
     try { q = new URLSearchParams(location.search).get("view") || ""; } catch (e) {}
     if (q === "desktop" || q === "mobile") return Promise.resolve(q);
     if (KEEPVIEW) return Promise.resolve(KEEPVIEW);
-    if (FORCE === "desktop" || FORCE === "mobile") return Promise.resolve(FORCE);
+    if (!UAFLIP && (FORCE === "desktop" || FORCE === "mobile")) return Promise.resolve(FORCE);
     var guess = phoneByUA() ? "mobile" : "desktop";
     var uad = navigator.userAgentData;
     if (guess === "mobile" && uad && uad.getHighEntropyValues) {
@@ -176,7 +190,7 @@
     return Promise.resolve(guess);
   }
   var VIEW = "desktop";
-  function keep() { var v = JSON.stringify({ view: VIEW, at: Date.now() }); put("sessionStorage", "fi-keep", v); put("localStorage", "fi-keep", v); }
+  function keep() { var v = JSON.stringify({ view: VIEW, ua: UAMODE, at: Date.now() }); put("sessionStorage", "fi-keep", v); put("localStorage", "fi-keep", v); }
 
   // ---- bar ----
   function layout() {
