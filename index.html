@@ -51,7 +51,14 @@
   #gate.show { display: block; }
   #gate iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
   #gate .ok { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #fff; color: #5A5D80; font-size: 14px; flex-direction: column; }
-  #gate.done .ok { display: flex; }
+  #gate.done .ok, #gate.wait .ok { display: flex; z-index: 1; }
+  #gate.wait iframe { visibility: hidden; }
+  #gate.wait #trouble, #gate.done #trouble, #gate.out #trouble { display: none; }
+  #gate .so { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: #fff; z-index: 1;
+              font-family: "Segoe UI", Helvetica, Arial, sans-serif; text-align: center; padding: 16px; }
+  #gate.out .so { display: flex; }
+  #gate .so p { margin: 0 0 26px; font-size: 19px; font-weight: 300; color: #605E5C; }
+  #gate .so button { border: 0; border-radius: 3px; background: #117865; color: #fff; font: 600 17px "Segoe UI", Helvetica, Arial, sans-serif; padding: 9px 21px; cursor: pointer; }
   #gate .ok i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #D9DAF5; border-top-color: #2E3092; border-radius: 50%; animation: spin .9s linear infinite; }
   #trouble { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; border: 0; background: none; color: #605E5C;
              font: 13px "Segoe UI", Helvetica, Arial, sans-serif; text-decoration: underline; cursor: pointer; }
@@ -81,7 +88,8 @@
 <div id="stage"><div id="load"><i></i>Loading report</div></div>
 
 <div id="gate">
-  <div class="ok"><i></i>Signed in. Opening the report</div>
+  <div class="ok"><i></i><span id="okT">Signed in. Opening the report</span></div>
+  <div class="so"><p>You have signed out of Finance Initiatives on this device.</p><button id="again" type="button">Sign in</button></div>
   <button id="trouble" type="button">Having trouble signing in?</button>
   <div id="help"><div class="card">
     <h2>Signing in</h2>
@@ -284,8 +292,16 @@
     try { for (var i = 0; i < root.frames.length; i++) if (inside(root.frames[i], win, depth + 1)) return true; } catch (e) {}
     return false;
   }
-  function askSignIn() {
-    gate.classList.remove("done"); gate.classList.add("show");
+  // quiet: no saved sign in on this device (a new device, or the browser cleared it). Power BI is loaded out of sight first;
+  // if Microsoft still knows the viewer, the report confirms it and they go straight in without seeing a sign in screen.
+  // Only if nothing comes back within QUIET_MS is the Power BI sign in screen shown.
+  var QUIET_MS = 12000, revealT = 0;
+  function askSignIn(quiet) {
+    clearTimeout(revealT);
+    gate.classList.remove("done", "out"); gate.classList.add("show");
+    gate.classList.toggle("wait", !!quiet);
+    document.getElementById("okT").textContent = quiet ? "Signing you in" : "Signed in. Opening the report";
+    if (quiet) revealT = setTimeout(function () { gate.classList.remove("wait"); document.getElementById("okT").textContent = "Signed in. Opening the report"; }, QUIET_MS);
     if (pbi) pbi.remove();
     pbi = document.createElement("iframe");
     pbi.title = "Sign in with Power BI"; pbi.allowFullscreen = true;
@@ -296,7 +312,7 @@
     var d = e.data;
     if (started || !pbi || !d || d.gce !== "page" || !inside(pbi.contentWindow, e.source, 0)) return;
     put("localStorage", SIGN, JSON.stringify({ at: Date.now() }));
-    gate.classList.add("done");
+    clearTimeout(revealT); gate.classList.remove("wait"); gate.classList.add("done");
     setTimeout(start, 300);
   });
   document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
@@ -306,14 +322,17 @@
     menu.classList.remove("show");
     for (var v in frames) { frames[v].el.remove(); if (frames[v].next) frames[v].next.remove(); }
     frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
-    askSignIn();
+    clearTimeout(revealT);
+    if (pbi) { pbi.remove(); pbi = null; }
+    gate.classList.remove("wait", "done"); gate.classList.add("show", "out");
   };
+  document.getElementById("again").onclick = function () { askSignIn(false); };
 
   layout();
   detectView().then(function (v) {
     VIEW = v; markBar();
-    if (user()) start();
-    else askSignIn();
+    if (user()) { put("localStorage", SIGN, JSON.stringify({ at: Date.now() })); start(); }
+    else askSignIn(true);
   });
 </script>
 </body>
