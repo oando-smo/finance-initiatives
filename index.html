@@ -137,12 +137,15 @@
   function user() { var u = null; try { u = JSON.parse(get("localStorage", SIGN) || "null"); } catch (e) {} return u && u.at ? u : null; }
 
   // ---- view: phones get the mobile view, tablets, foldables and computers get desktop
-  var FOLD = /SM-F9\d\d|Galaxy Z Fold|Pixel Fold|Surface Duo/i;
+  var FOLD = /SM-F9\d\d|Galaxy Z Fold|Pixel Fold|Surface Duo|iPhone Duo/i;
   function phoneByUA() {
     var ua = navigator.userAgent || "";
     if (FOLD.test(ua) || /iPad|Tablet/i.test(ua)) return false;
     var shortSide = Math.min(screen.width, screen.height);
     if (shortSide > 600) return false;
+    // iPhone Duo (Apple's foldable) does not name itself in the user agent, so go by screen size: its outer screen is
+    // 466 points wide and its inner screen 626, while every other iPhone is 440 or narrower
+    if (/iPhone/i.test(ua) && shortSide >= 450) return false;
     if (/Android.+Mobile|iPhone|iPod|Windows Phone|Mobile Safari/i.test(ua)) return true;
     var touch = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
     return shortSide <= 600 && touch;
