@@ -17,7 +17,7 @@
 <script>
 (function () {
   var q = new URLSearchParams(location.search), VIEW = q.get("view") === "mobile" ? "mobile" : "desktop";
-  var PAGE = "fi";   // this site shows only the Finance page of the Daily Situation report
+  var PAGE = "fi";   // the one engine page this site shows ("" = all pages, with the engine's own navigation)
   // The report engine and its data are read live from the Daily Situation site (same address, oando-smo.github.io),
   // so this page always shows the same figures and picks up every engine fix without a second copy to maintain
   var SRC = "/gce-brief/";
@@ -141,7 +141,7 @@
   }).catch(function (e) { console.error(e); document.getElementById("err").style.display = "block"; });
 
   // this site shows the Finance page only: links to other pages of the Daily Situation report do nothing here
-  addEventListener("click", function (e) { var t = e.target.closest && e.target.closest('[data-a="pg"]'); if (t && t.getAttribute("data-v") !== "fi") { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener("click", function (e) { var t = e.target.closest && e.target.closest('[data-a="pg"]'); if (PAGE && t && t.getAttribute("data-v") !== PAGE) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   // a touch or click anywhere on the report tells the site, which then removes the live chart's time marker
   addEventListener("pointerdown", function () { try { window.top.postMessage({ gce: "tap" }, location.origin); } catch (e) {} }, true);
