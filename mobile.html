@@ -30,7 +30,6 @@
   .rl, .me { flex: none; border: 0; background: rgba(255,255,255,.14); color: #fff; width: 28px; height: 28px; border-radius: 50%;
         cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: 6px; padding: 0; }
   .rl svg { width: 14px; height: 14px; }
-  .me { font: 800 11px Helvetica, Arial, sans-serif; letter-spacing: .02em; }
   .rl.spin svg { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #menu { position: absolute; z-index: 9; right: 8px; display: none; background: #fff; border-radius: 12px; box-shadow: 0 6px 22px rgba(15,17,60,.25);
@@ -47,24 +46,23 @@
   #load i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #D9DAF5; border-top-color: #2E3092; border-radius: 50%; animation: spin .9s linear infinite; }
   body.ph .sw button span { display: none; }
   body.ph .sw button { padding: 4px 9px; }
-  #gate { position: absolute; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
-          background: #F4F5FA; padding: 16px; box-sizing: border-box; overflow: auto; }
-  #gate.show { display: flex; }
-  .card { width: 100%; max-width: 460px; background: #fff; border: 1px solid #E3E5EE; border-radius: 14px;
-          box-shadow: 0 1px 3px rgba(23,26,80,.08); padding: 24px; box-sizing: border-box; color: #3B3E6B; }
-  .card .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .card .hd img { width: 44px; height: 44px; border-radius: 11px; }
-  .card h1 { margin: 0; font-size: 22px; color: #2E3092; }
-  .card p { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
-  .card label { display: block; font-size: 13px; font-weight: 700; color: #2E3092; margin-bottom: 6px; }
-  .card input { display: block; width: 100%; box-sizing: border-box; border: 1px solid #C9CCDD; border-radius: 10px; padding: 13px 14px;
-                font: 16px Helvetica, Arial, sans-serif; color: #1F2150; outline: none; margin-bottom: 6px; }
-  .card input:focus { border-color: #2E3092; box-shadow: 0 0 0 3px rgba(46,48,146,.15); }
-  .err { min-height: 18px; font-size: 13px; color: #C0392B; margin-bottom: 8px; }
-  .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; border: 0; border-radius: 10px;
-         padding: 14px 16px; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; font-family: inherit; }
-  .btn.main { background: #2E3092; color: #fff; }
-  .small { font-size: 12px; color: #6B6E80; margin-top: 14px; line-height: 1.45; }
+  /* sign in: the real Power BI sign in, shown full screen until Power BI confirms the viewer is signed in */
+  #gate { position: absolute; inset: 0; z-index: 10; display: none; background: #fff; }
+  #gate.show { display: block; }
+  #gate iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  #gate .ok { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #fff; color: #5A5D80; font-size: 14px; flex-direction: column; }
+  #gate.done .ok { display: flex; }
+  #gate .ok i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #D9DAF5; border-top-color: #2E3092; border-radius: 50%; animation: spin .9s linear infinite; }
+  #trouble { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; border: 0; background: none; color: #605E5C;
+             font: 13px "Segoe UI", Helvetica, Arial, sans-serif; text-decoration: underline; cursor: pointer; }
+  #help { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; background: rgba(15,17,60,.35); padding: 16px; box-sizing: border-box; }
+  #help.show { display: flex; }
+  #help .card { width: 100%; max-width: 520px; max-height: 100%; overflow: auto; background: #fff; border-radius: 14px; padding: 22px 24px; box-sizing: border-box;
+                color: #3B3E6B; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 22px rgba(15,17,60,.25); }
+  #help h2 { margin: 0 0 8px; font-size: 18px; color: #2E3092; }
+  #help ol { margin: 6px 0 12px; padding-left: 20px; }
+  #help code { background: #EEF0F6; border-radius: 5px; padding: 1px 6px; font-size: 13px; word-break: break-all; }
+  #help button.x { margin-top: 6px; width: 100%; border: 0; border-radius: 8px; padding: 10px; background: #2E3092; color: #fff; font: 700 14px Helvetica, Arial, sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -76,22 +74,26 @@
       <button data-v="mobile" title="Mobile view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Mobile</span></button>
     </div>
     <button class="rl" id="rl" title="Refresh report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
-    <button class="me" id="me" title="Signed in"></button>
+    <button class="me" id="me" title="Signed in"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
   </div>
 </div>
 <div id="menu"><div class="who" id="who"></div><button id="out">Sign out</button></div>
 <div id="stage"><div id="load"><i></i>Loading report</div></div>
 
 <div id="gate">
-  <form class="card" id="form" novalidate>
-    <div class="hd"><img src="/gce-brief/favicon.svg" alt=""><h1>Finance Initiatives</h1></div>
-    <p>Sign in with your Oando email address to open the report. You only do this once on each device: the report then stays signed in when it refreshes, updates itself or is opened again.</p>
-    <label for="email">Oando email address</label>
-    <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="name@oandoplc.com" spellcheck="false">
-    <div class="err" id="err"></div>
-    <button class="btn main" id="signin" type="submit">Sign in</button>
-    <p class="small">To leave the report on a shared device, tap your initials at the top right and choose Sign out.</p>
-  </form>
+  <div class="ok"><i></i>Signed in. Opening the report</div>
+  <button id="trouble" type="button">Having trouble signing in?</button>
+  <div id="help"><div class="card">
+    <h2>Signing in</h2>
+    <p>Sign in uses your Oando Power BI account. If the Sign in button does nothing or keeps coming back, your browser is blocking the Microsoft sign in cookies on this page.</p>
+    <p><b>iPhone or iPad:</b> open Settings, then Safari, turn off Prevent Cross-Site Tracking, and open this page again.</p>
+    <p><b>Chrome:</b></p>
+    <ol><li>Open <code>chrome://settings/cookies</code> in a new tab.</li><li>Under Sites allowed to use third party cookies, choose Add.</li><li>Enter <code>oando-smo.github.io</code>, tick Including third party cookies on this site, then Add.</li></ol>
+    <p><b>Edge:</b></p>
+    <ol><li>Open <code>edge://settings/privacy</code>, open Tracking prevention Exceptions and add <code>oando-smo.github.io</code>.</li><li>Open <code>edge://settings/content/cookies</code> and under Allow add <code>[*.]powerbi.com</code> and <code>[*.]microsoftonline.com</code>.</li></ol>
+    <p>Then come back and reload this page. You only sign in once on each device.</p>
+    <button class="x" id="helpX" type="button">Close</button>
+  </div></div>
 </div>
 
 <script>
@@ -107,15 +109,14 @@
   function get(store, k) { try { return window[store].getItem(k); } catch (e) { return null; } }
   function put(store, k, v) { try { if (v === null) window[store].removeItem(k); else window[store].setItem(k, v); } catch (e) {} }
 
-  // ---- sign in: kept in this browser until the viewer signs out, so refreshes, quiet updates,
-  // site updates and a phone reloading a sleeping tab never ask again
-  var SIGN = "fi-signin";
-  var OANDO = /^[^\s@]+@([a-z0-9-]+\.)*oando[a-z0-9-]*\.[a-z.]{2,}$/i;
-  function user() { var u = null; try { u = JSON.parse(get("localStorage", SIGN) || "null"); } catch (e) {} return u && OANDO.test(u.email || "") ? u : null; }
-  function initials(email) {
-    var n = email.split("@")[0].split(/[._-]+/).filter(Boolean);
-    return ((n[0] || "?")[0] + (n.length > 1 ? n[n.length - 1][0] : (n[0] || "")[1] || "")).toUpperCase();
-  }
+  // ---- sign in: the real Power BI sign in. The GCE DAILY Power BI report is opened on its Finance page; once the viewer is
+  // signed in and the report has drawn, its master visual sends a {gce:"page"} message, which only happens for a signed in
+  // viewer with access to the report. That is remembered in this browser until the viewer signs out, so refreshes,
+  // quiet updates, site updates and a phone reloading a sleeping tab never ask again. The figures on screen come from GitHub.
+  var SIGN = "fi-pbi-signin";
+  var AUTH = "https://app.powerbi.com/reportEmbed?reportId=1bd1935b-c9f3-4100-9a75-04871ee05690&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
+  var AUTH_PAGES = { desktop: "757e546a70041cee7320", mobile: "20fa2a5c7b44934a39e2" };
+  function user() { var u = null; try { u = JSON.parse(get("localStorage", SIGN) || "null"); } catch (e) {} return u && u.at ? u : null; }
 
   // ---- view: phones get the mobile view, tablets, foldables and computers get desktop
   var FOLD = /SM-F9\d\d|Galaxy Z Fold|Pixel Fold|Surface Duo/i;
@@ -168,7 +169,7 @@
     for (var j = 0; j < s.length; j++) s[j].classList.toggle("on", s[j].getAttribute("data-v") === VIEW);
     var u = user(), me = document.getElementById("me");
     me.style.display = u ? "" : "none";
-    if (u) { me.textContent = initials(u.email); me.title = "Signed in as " + u.email; document.getElementById("who").innerHTML = "Signed in as<br><b></b>"; document.querySelector("#who b").textContent = u.email; }
+    if (u) { me.title = "Signed in with Power BI"; document.getElementById("who").textContent = "You are signed in with Power BI on this device."; }
   }
 
   // ---- frames: one report per view, loaded once. New figures are drawn in place inside the report.
@@ -274,30 +275,45 @@
   document.addEventListener("pointerdown", function (e) { if (!e.target.closest("#menu") && !e.target.closest("#me")) menu.classList.remove("show"); }, true);
   window.addEventListener("resize", layout);
 
-  // ---- sign in card ----
-  var gate = document.getElementById("gate"), email = document.getElementById("email"), err = document.getElementById("err");
-  function start() { if (started) return; started = true; gate.classList.remove("show"); open(); }
-  document.getElementById("form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var v = (email.value || "").trim().toLowerCase();
-    if (!OANDO.test(v)) { err.textContent = v ? "Please use your Oando email address." : "Please enter your Oando email address."; email.focus(); return; }
-    err.textContent = "";
-    put("localStorage", SIGN, JSON.stringify({ email: v, at: Date.now() }));
-    start();
+  // ---- sign in screen ----
+  var gate = document.getElementById("gate"), pbi = null;
+  function start() { if (started) return; started = true; gate.classList.remove("show", "done"); if (pbi) { pbi.remove(); pbi = null; } open(); }
+  function inside(root, win, depth) {
+    if (!root || depth > 6) return false;
+    if (root === win) return true;
+    try { for (var i = 0; i < root.frames.length; i++) if (inside(root.frames[i], win, depth + 1)) return true; } catch (e) {}
+    return false;
+  }
+  function askSignIn() {
+    gate.classList.remove("done"); gate.classList.add("show");
+    if (pbi) pbi.remove();
+    pbi = document.createElement("iframe");
+    pbi.title = "Sign in with Power BI"; pbi.allowFullscreen = true;
+    pbi.src = AUTH + "&pageName=" + AUTH_PAGES[VIEW] + "&$filter=" + encodeURIComponent("Nav/Page eq 'fi'");
+    gate.insertBefore(pbi, gate.firstChild);
+  }
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (started || !pbi || !d || d.gce !== "page" || !inside(pbi.contentWindow, e.source, 0)) return;
+    put("localStorage", SIGN, JSON.stringify({ at: Date.now() }));
+    gate.classList.add("done");
+    setTimeout(start, 300);
   });
+  document.getElementById("trouble").onclick = function () { document.getElementById("help").classList.add("show"); };
+  document.getElementById("helpX").onclick = function () { document.getElementById("help").classList.remove("show"); };
   document.getElementById("out").onclick = function () {
     put("localStorage", SIGN, null);
     menu.classList.remove("show");
     for (var v in frames) { frames[v].el.remove(); if (frames[v].next) frames[v].next.remove(); }
-    frames = {}; started = false; email.value = ""; markBar(); loadMsg.classList.remove("show");
-    gate.classList.add("show");
+    frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
+    askSignIn();
   };
 
   layout();
   detectView().then(function (v) {
     VIEW = v; markBar();
     if (user()) start();
-    else { gate.classList.add("show"); setTimeout(function () { try { email.focus(); } catch (e) {} }, 50); }
+    else askSignIn();
   });
 </script>
 </body>
