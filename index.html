@@ -117,13 +117,13 @@
   function get(store, k) { try { return window[store].getItem(k); } catch (e) { return null; } }
   function put(store, k, v) { try { if (v === null) window[store].removeItem(k); else window[store].setItem(k, v); } catch (e) {} }
 
-  // ---- sign in: the real Power BI sign in. The GCE DAILY Power BI report is opened on its Finance page; once the viewer is
-  // signed in and the report has drawn, its master visual sends a {gce:"page"} message, which only happens for a signed in
-  // viewer with access to the report. That is remembered in this browser until the viewer signs out, so refreshes,
+  // ---- sign in: the real Power BI sign in against the Finance Initiatives Power BI report, so only people that report is
+  // shared with can open this site. Once the viewer is signed in and the report has drawn, its "PBI Sign In Signal" measure
+  // sends a {gce:"page"} message, which only happens for a signed in viewer with access to the report. That is remembered in this browser until the viewer signs out, so refreshes,
   // quiet updates, site updates and a phone reloading a sleeping tab never ask again. The figures on screen come from GitHub.
-  var SIGN = "fi-pbi-signin";
-  var AUTH = "https://app.powerbi.com/reportEmbed?reportId=1bd1935b-c9f3-4100-9a75-04871ee05690&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
-  var AUTH_PAGES = { desktop: "757e546a70041cee7320", mobile: "20fa2a5c7b44934a39e2" };
+  var SIGN = "fi-pbi-signin2";
+  var AUTH = "https://app.powerbi.com/reportEmbed?reportId=3aa476f3-ac69-4267-b9d2-5ba795632305&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
+  var AUTH_PAGES = { desktop: "d701a31803851003de5d", mobile: "90c6e7ac78f2b810f95a" };
   function user() { var u = null; try { u = JSON.parse(get("localStorage", SIGN) || "null"); } catch (e) {} return u && u.at ? u : null; }
 
   // ---- view: phones get the mobile view, tablets, foldables and computers get desktop
@@ -305,7 +305,7 @@
     if (pbi) pbi.remove();
     pbi = document.createElement("iframe");
     pbi.title = "Sign in with Power BI"; pbi.allowFullscreen = true;
-    pbi.src = AUTH + "&pageName=" + AUTH_PAGES[VIEW] + "&$filter=" + encodeURIComponent("Nav/Page eq 'fi'");
+    pbi.src = AUTH + "&pageName=" + AUTH_PAGES[VIEW];
     gate.insertBefore(pbi, gate.firstChild);
   }
   window.addEventListener("message", function (e) {
