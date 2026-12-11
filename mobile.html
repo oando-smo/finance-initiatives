@@ -10,9 +10,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finance Initiatives">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/svg+xml" href="/gce-brief/favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="/gce-brief/favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/gce-brief/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
   html, body { margin: 0; height: 100%; background: #2E3092; overflow: hidden; font-family: Helvetica, Arial, sans-serif; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #bar { position: absolute; left: 0; right: 0; top: 0; z-index: 5; background: #2E3092; color: #fff;
@@ -373,6 +374,9 @@
     frames = {}; started = false; markBar(); loadMsg.classList.remove("show");
     showSignedOut();
   };
+
+  // installable as an app on phones (Add to home screen / Install); the worker caches nothing
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js"); } catch (e) {} }
 
   layout();
   detectView().then(function (v) {
