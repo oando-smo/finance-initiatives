@@ -114,13 +114,8 @@
 
 <script>
   // The report runs from this site's app.html, which reads the Finance engine and figures live from the Daily Situation site.
-  // Add ?src=powerbi to the address to open the old Power BI report instead.
-  var PBI = "https://app.powerbi.com/reportEmbed?reportId=3aa476f3-ac69-4267-b9d2-5ba795632305&autoAuth=true&ctid=a3329a53-02fd-4abb-94cd-6d1b954419f6&filterPaneEnabled=false&navContentPaneEnabled=false";
-  var PBI_PAGES = { desktop: "d701a31803851003de5d", mobile: "90c6e7ac78f2b810f95a" };
-  var SRC = "native";
-  try { if (new URLSearchParams(location.search).get("src") === "powerbi") SRC = "powerbi"; } catch (e) {}
   var FORCE = "desktop";      // "" = pick by device, or "desktop" / "mobile"
-  function urlFor(view) { return SRC === "native" ? "app.html?view=" + view : PBI + "&pageName=" + PBI_PAGES[view]; }
+  function urlFor(view) { return "app.html?view=" + view; }
 
   function get(store, k) { try { return window[store].getItem(k); } catch (e) { return null; } }
   function put(store, k, v) { try { if (v === null) window[store].removeItem(k); else window[store].setItem(k, v); } catch (e) {} }
@@ -229,8 +224,8 @@
     var n = 0;
     (function poll() {
       var ok = false;
-      try { var w = el.contentWindow; ok = SRC !== "native" || !!(w && w.__gmS && w.document.querySelector(".gm")); } catch (e) { ok = true; }
-      if (ok || ++n > 60) { setTimeout(done, SRC === "native" ? 150 : 8000); return; }
+      try { var w = el.contentWindow; ok = !!(w && w.__gmS && w.document.querySelector(".gm")); } catch (e) { ok = true; }
+      if (ok || ++n > 60) { setTimeout(done, 150); return; }
       setTimeout(poll, 250);
     })();
   }
@@ -291,7 +286,7 @@
     }).catch(function () { return false; });
   }
   function verCheck() {
-    if (document.hidden || verBusy || SRC !== "native") return;
+    if (document.hidden || verBusy) return;
     verBusy = true;
     Promise.all(VER_FILES.map(verOne)).then(function (ch) {
       verBusy = false;
